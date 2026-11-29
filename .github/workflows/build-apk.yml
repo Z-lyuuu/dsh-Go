@@ -1,0 +1,84 @@
+name: build-apk
+
+# 为改过的源码出 APK。走官方 tooling/build-apk.sh，不自己拼 flutter build 参数
+# ——runtime/tawcroot 的构建、assets 的 sourceSets、版本号、签名都在那个脚本里。
+#
+# 默认出 --side 包：包名 io.github.ccch1mneyyy.dsh_app.test，和正式版**并存**，
+# 不用卸载、不丢数据。试完不喜欢直接删。
+#
+# 触发：仓库 → Actions → build-apk → Run workflow
+
+on:
+  workflow_dispatch:
+    inputs:
+      flavor:
+        description: 'arm64（真机）或 x64（模拟器）'
+        type: choice
+        options: [arm64, x64]
+        default: arm64
+      side:
+        description: 'side 包（与原版并存，推荐）'
+        type: boolean
+        default: true
+      companion:
+        description: '带伙伴素材（无关，关着更快）'
+        type: boolean
+        default: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept licenses
+        run: yes | sdkmanager --licenses > /dev/null 2>&1 || true
+
+      - name: Flutter 3.50.1
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+
+      - name: Toolchain check
+        run: |
+          flutter --version
+          dart --version
+          java -version
+          python3 --version
+          which cmake ninja clang || true
+
+      - name: Build
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=(-f "${{ inputs.flavor }}")
+          if [ "${{ inputs.side }}" = "true" ]; then args+=(--side); fi
+          if [ "${{ inputs.companion }}" != "true" ]; then args+=(--no-companion); fi
+          echo "== tooling/build-apk.sh ${args[*]}"
+          bash tooling/build-apk.sh "${args[@]}"
+
+      - name: Collect
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsh-go-${{ inputs.flavor }}
+          path: |
+            app/build/app/outputs/flutter-apk/*.apk
+            app/build/app/outputs/flutter-apk/*.json
+            app/build/app/outputs/apk/**/*.apk
+          if-no-files-found: warn
+          retention-days: 14
