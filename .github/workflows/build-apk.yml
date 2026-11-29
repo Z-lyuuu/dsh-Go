@@ -70,6 +70,27 @@ jobs:
           python3 --version
           which cmake ninja clang || true
 
+      - name: NDK 28.2.13676358
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          if [ ! -d android-ndk-r28c ]; then
+            curl -sSL -o ndk.zip https://dl.google.com/android/repository/android-ndk-r28c-linux.zip
+            unzip -q -o ndk.zip
+            rm -f ndk.zip
+          fi
+          grep Pkg.Revision android-ndk-r28c/source.properties
+          echo "ANDROID_NDK_HOME=$RUNNER_TEMP/android-ndk-r28c" >> "$GITHUB_ENV"
+
+      - name: Restore runtime cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            runtime/.cache
+            runtime/out
+          key: runtime-${{ inputs.flavor }}-v1
+
       - name: Build runtime (rootfs + proot)
         shell: bash
         run: |
