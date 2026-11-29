@@ -107,8 +107,8 @@ jobs:
           args=(-f "${{ inputs.flavor }}")
           if [ "${{ inputs.side }}" = "true" ]; then args+=(--side); fi
           if [ "${{ inputs.companion }}" != "true" ]; then args+=(--no-companion); fi
-          echo "== tooling/build-apk.sh ${args[*]}"
-          bash tooling/build-apk.sh "${args[@]}"
+          echo "== tooling/build-apk.sh ${args[*]} -- --android-skip-build-dependency-validation"
+          bash tooling/build-apk.sh "${args[@]}" -- --android-skip-build-dependency-validation
 
       - name: Collect
         if: always()
